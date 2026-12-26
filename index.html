@@ -121,7 +121,7 @@ async function run(q){if(!navigator.onLine)return alert('Cette action nécessite
 function login(){$('#m').innerHTML=`<h2>Connexion</h2><form id="lg"><input name="nom" placeholder="Nom (si nouveau compte)"><input name="email" type="email" placeholder="E-mail" required><input name="password" type="password" placeholder="Mot de passe" minlength="8" required><button value="in">Se connecter</button><button value="up">Créer un compte</button></form>`;
 $('#lg').onsubmit=async e=>{e.preventDefault();const{nom,email,password}=Object.fromEntries(new FormData(e.target));
 const{error}=e.submitter.value=='up'?await db.auth.signUp({email,password,options:{data:{nom}}}):await db.auth.signInWithPassword({email,password});
-if(error)alert(error.message);else if(e.submitter.value=='up')alert('Compte créé. Confirmez votre e-mail, puis le super admin activera vos accès.');init()}}
+if(error)alert(error.message);else if(e.submitter.value=='up')alert('Compte créé.');init()}}
 
 async function init(){let session=null,erreur=!navigator.onLine;
 if(!erreur){const r=await db.auth.getSession();session=r.data.session;erreur=!!r.error}
@@ -145,10 +145,10 @@ if(adm()||me.role=='lecteur'){v.paiements='Paiements';v.paysans='Paysans'}
 if(me.role=='collecteur')v.paysans='Paysans';
 if(adm()||me.role=='lecteur')v.depenses='Dépenses';
 if(adm()||['lecteur','superviseur'].includes(me.role))v.collecteurs='Collecteurs';
-if(adm())v.reglages='Spéculations';if(me.role=='super_admin')v.comptes='Comptes et zones';
+if(adm())v.reglages='Spéculations';if(me.role=='super_admin')v.comptes='Comptes';
 vue=v[vue]?vue:'tableau';
 v.stats='Statistiques';v.notifs='Notifications';vue=v[vue]?vue:'tableau';
-const ic={tableau:'grid',cartons:'box',suivi:'up',paiements:'card',collecteurs:'user',depenses:'coins',paysans:'chart'};
+const ic={tableau:'grid',cartons:'box',suivi:'up',paiements:'card',collecteurs:'user',comptes:'user',depenses:'coins',paysans:'chart'};
 $('#nav').innerHTML=Object.keys(ic).filter(k=>v[k]).map(k=>`<button class="${k==vue?'on':''}" onclick="go('${k}')">${I(ic[k])}<span>${v[k]}</span></button>`).join('');
 const n=alertes().length,b=(k,i,l)=>`<button class="${k==vue?'on':''}" onclick="go('${k}')">${I(i)}${l}</button>`;
 $('#bar').innerHTML=b('tableau','home','Accueil')+b('stats','chart','Statistiques')+b('notifs','bell',`Notifications ${n?`<sup>${n}</sup>`:''}`)+(adm()?b(me.role=='super_admin'?'comptes':'reglages','gear','Paramètres'):'')+`<button onclick="sortir()">${I('out')}Déconnexion</button>`;
@@ -225,12 +225,11 @@ $('#p').onchange=$('#d').onchange=maj;maj()},
 reglages(){$('#m').innerHTML=(me.role=='super_admin'?`<p><button onclick="go('comptes')">Comptes et zones</button></p>`:'')+table(['Spéculation','Prix FCFA/kg'],D.produits.map(p=>[E(p.nom),N(p.prix_kg)]));
 form('<input name="nom" placeholder="Spéculation (tomate, gombo…)" required><input name="prix_kg" type="number" min="1" placeholder="Prix par kg (FCFA)" required>',o=>run(db.from('produits').upsert(o,{onConflict:'nom'})))},
 comptes(){const roles=['attente','super_admin','admin','collecteur','superviseur','lecteur'],auj=D.profils.filter(u=>['collecteur','superviseur'].includes(u.role));
-$('#m').innerHTML=`<p><button onclick="go('reglages')">+ Ajouter une spéculation</button></p>
+$('#m').innerHTML=`<h3>Tous les comptes (${D.profils.length}), dont ${D.profils.filter(u=>u.role=='attente').length} en attente</h3>`+table(['Nom','E-mail','Rôle'],[...D.profils].sort((a,b)=>(b.role=='attente')-(a.role=='attente')).map(u=>[E(u.nom),E(u.email),`<select onchange="run(db.from('profils').update({role:this.value}).eq('id','${u.id}'))" ${u.id==me.id?'disabled':''}>${roles.map(r=>`<option ${r==u.role?'selected':''}>${r}</option>`).join('')}</select>`]))+`<p><button onclick="go('reglages')">+ Ajouter une spéculation</button></p>
 <h3>Nouvelle zone de production</h3><form id="z"><input name="nom" placeholder="Nom de la zone" required><button>Ajouter la zone</button></form><p>Zones : ${D.zones.map(z=>E(z.nom)).join(', ')||'aucune'}</p>
 <h3>Nouveau collecteur ou superviseur</h3><form id="c"><input name="nom" placeholder="Prénom et nom" required><input name="email" type="email" placeholder="E-mail" required><input name="password" type="password" placeholder="Mot de passe provisoire" minlength="8" required><select name="role"><option value="collecteur">Collecteur</option><option value="superviseur">Superviseur</option></select><select name="zone_id" required>${opt(D.zones)}</select><button>Créer le compte</button></form>
 <h3>Ajouter une zone à une personne</h3><form id="af"><select name="user_id" required>${opt(auj)}</select><select name="zone_id" required>${opt(D.zones)}</select><button>Affecter</button></form>`
-+table(['Personne','Zone',''],D.affectations.map(a=>{const u=D.profils.find(u=>u.id==a.user_id);return[E(u?.nom||u?.email),nom('zones',a.zone_id),`<button class="no" onclick="run(db.from('affectations').delete().eq('id',${a.id}))">Retirer</button>`]}))
-+'<h3>Comptes</h3>'+table(['Nom','E-mail','Rôle'],D.profils.map(u=>[E(u.nom),E(u.email),`<select onchange="run(db.from('profils').update({role:this.value}).eq('id','${u.id}'))" ${u.id==me.id?'disabled':''}>${roles.map(r=>`<option ${r==u.role?'selected':''}>${r}</option>`).join('')}</select>`]));
++table(['Personne','Zone',''],D.affectations.map(a=>{const u=D.profils.find(u=>u.id==a.user_id);return[E(u?.nom||u?.email),nom('zones',a.zone_id),`<button class="no" onclick="run(db.from('affectations').delete().eq('id',${a.id}))">Retirer</button>`]}));
 const envoi=(id,fn)=>$(id).onsubmit=e=>{e.preventDefault();fn(Object.fromEntries(new FormData(e.target)))};
 envoi('#z',o=>run(db.from('zones').insert(o)));
 envoi('#af',o=>run(db.from('affectations').insert(o)));
