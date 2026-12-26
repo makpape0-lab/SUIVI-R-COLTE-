@@ -144,7 +144,7 @@ const v={tableau:'Tableau de bord',cartons:'Cartons',suivi:'Suivi'};
 if(adm()||me.role=='lecteur'){v.paiements='Paiements';v.paysans='Paysans'}
 if(me.role=='collecteur')v.paysans='Paysans';
 if(adm()||me.role=='lecteur')v.depenses='Dépenses';
-if(adm()||me.role=='lecteur')v.collecteurs='Collecteurs';
+if(adm()||['lecteur','superviseur'].includes(me.role))v.collecteurs='Collecteurs';
 if(adm())v.reglages='Spéculations';if(me.role=='super_admin')v.comptes='Comptes et zones';
 vue=v[vue]?vue:'tableau';
 v.stats='Statistiques';v.notifs='Notifications';vue=v[vue]?vue:'tableau';
@@ -198,7 +198,13 @@ $('#r').innerHTML='<h3>Total par catégorie</h3>'+table(['Catégorie','Montant F
 $('#p').onchange=$('#d').onchange=maj;maj();
 if(adm()){form(`<input name="jour" type="date" value="${new Date().toISOString().slice(0,10)}" required><select name="categorie">${CAT.map(c=>`<option>${c}</option>`).join('')}</select><input name="montant" type="number" min="1" placeholder="Montant FCFA" required><input name="libelle" placeholder="Libellé (carburant, sachets…)"><select name="collecteur_id"><option value="">Aucun collecteur</option>${opt(D.profils.filter(u=>u.role=='collecteur'))}</select>`,o=>{if(o.categorie=='Paiement collecteurs'&&!o.collecteur_id){alert('Choisissez le collecteur payé.');return load()}envoyer({t:'depenses',v:{...o,montant:+o.montant,collecteur_id:o.collecteur_id||null}})});
 $('#m').insertAdjacentHTML('afterbegin','<h3>Ajouter une dépense</h3>')}},
-collecteurs(){const eq=equipe(),par=eq.map(([id])=>mesures(D.cartons.filter(c=>cle(c)==id),D.depenses.filter(d=>cleD(d)==id))),tot=mesures(D.cartons,D.depenses);
+collecteurs(){if(me.role=='superviseur'){const z=D.zones.filter(z=>D.affectations.some(a=>a.user_id==me.id&&a.zone_id==z.id));
+$('#m').innerHTML=(z.length?`<h3>Nouveau collecteur</h3><form id="c"><input name="nom" placeholder="Prénom et nom" required><input name="email" type="email" placeholder="E-mail" required><input name="password" type="password" placeholder="Mot de passe provisoire" minlength="8" required><select name="zone_id">${opt(z)}</select><button>Créer le collecteur</button></form>`:'<p>Aucune zone ne vous est affectée. Demandez au super admin.</p>')
++'<h3>Mes collecteurs</h3>'+table(['Nom','E-mail','Zone'],D.affectations.flatMap(a=>{const u=D.profils.find(u=>u.id==a.user_id&&u.role=='collecteur');return u?[[E(u.nom),E(u.email),nom('zones',a.zone_id)]]:[]}));
+if(z.length)$('#c').onsubmit=async e=>{e.preventDefault();if(!navigator.onLine)return alert('Cette action nécessite une connexion.');e.submitter.disabled=true;
+const o=Object.fromEntries(new FormData(e.target)),id=await inscrire(o);if(!id)return load();
+await run(db.rpc('nommer_collecteur',{u:id,n:o.nom,z:+o.zone_id}))};return}
+const eq=equipe(),par=eq.map(([id])=>mesures(D.cartons.filter(c=>cle(c)==id),D.depenses.filter(d=>cleD(d)==id))),tot=mesures(D.cartons,D.depenses);
 $('#m').innerHTML=`<h3>${I('user')} Tableau par collecteur</h3>`+table(['Indicateur',...eq.map(x=>E(x[1])),'Total accueil'],tot.map(([l,v],i)=>[l,...par.map(m=>K(m[i][1])),`<b>${K(v)}</b>`]))},
 notifs(){$('#m').innerHTML='<h3>🔔 À traiter</h3>'+table(['Carton','Paysan','Situation'],alertes().map(c=>[c.id,nom('paysans',c.paysan_id),{emballe:'À contrôler au champ',chambre_froide:'À contrôler à AIBD',rejete:'Rejeté'}[c.statut]]))},
 cartons(){const sup=adm()||me.role=='superviseur';
